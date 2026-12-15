@@ -80,20 +80,34 @@ class PeerIdentityService {
     return RegExp('.{1,4}').allMatches(hex).map((m) => m.group(0)!).join(' ');
   }
 
+  Future<String> currentSafetyNumber({
+    required String myUserId,
+    required String peerUserId,
+  }) async {
+    final myPublicKey = await publishOwnIdentity(myUserId);
+    final peerPublicKey = await fetchPeerPublicKey(peerUserId);
+    return safetyNumber(
+      myUserId: myUserId,
+      myPublicKey: myPublicKey,
+      peerUserId: peerUserId,
+      peerPublicKey: peerPublicKey,
+    );
+  }
+
   Future<void> trustPeer({
     required String peerUserId,
-    required String expectedSafetyNumber,
-    required String displayedSafetyNumber,
+    required String enteredSafetyNumber,
+    required String currentSafetyNumber,
   }) async {
     final normalize = (String value) => value.replaceAll(RegExp(r'[^A-Fa-f0-9]'), '').toUpperCase();
-    final expected = normalize(expectedSafetyNumber);
-    final actual = normalize(displayedSafetyNumber);
-    if (expected.length != 64 || actual.length != 64 || expected != actual) {
+    final entered = normalize(enteredSafetyNumber);
+    final current = normalize(currentSafetyNumber);
+    if (entered.length != 64 || current.length != 64 || entered != current) {
       throw const FormatException('کد امنیتی مخاطب مطابقت ندارد.');
     }
     await _localStore.writeKeyMaterial(
       slot: _trustSlot(peerUserId),
-      bytes: utf8.encode(actual),
+      bytes: utf8.encode(current),
     );
   }
 

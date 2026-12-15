@@ -90,7 +90,7 @@ void main() {
       await expectLater(
         cipher.encryptWithKey(
           key: key,
-          plaintext: 'x' * (64 * 1024 + 1),
+          plaintext: List<String>.filled(64 * 1024 + 1, 'x').join(),
           associatedData: const [],
         ),
         throwsArgumentError,

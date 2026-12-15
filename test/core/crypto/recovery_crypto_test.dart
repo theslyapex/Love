@@ -18,8 +18,8 @@ void main() {
     });
 
     test('rejects non-numeric recovery codes', () {
-      expect(
-        () => crypto.encryptKeyBundle(
+      expectLater(
+        crypto.encryptKeyBundle(
           userId: 'test-user',
           accountPassword: 'a-strong-password',
           recoveryCode: '12345abc678',
@@ -30,8 +30,8 @@ void main() {
     });
 
     test('rejects empty key bundles', () {
-      expect(
-        () => crypto.encryptKeyBundle(
+      expectLater(
+        crypto.encryptKeyBundle(
           userId: 'test-user',
           accountPassword: 'a-strong-password',
           recoveryCode: '12345678901',

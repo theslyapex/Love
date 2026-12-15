@@ -20,7 +20,7 @@ Future<void> main() async {
     try {
       await Supabase.initialize(
         url: _supabaseUrl,
-        anonKey: _supabasePublishableKey,
+        publishableKey: _supabasePublishableKey,
       );
       backendReady = true;
     } catch (error, stackTrace) {

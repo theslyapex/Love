@@ -153,7 +153,7 @@ class _SecurityVerificationPageState extends State<SecurityVerificationPage> {
                   const SizedBox(height: 20),
                   TextField(
                     controller: _enteredController,
-                    maxLength: 64,
+                    maxLength: 80,
                     autocorrect: false,
                     enableSuggestions: false,
                     decoration: const InputDecoration(

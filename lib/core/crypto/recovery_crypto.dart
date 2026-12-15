@@ -110,12 +110,14 @@ class RecoveryCrypto {
     required String recoveryCode,
     required List<int> keyBundle,
   }) async {
-    _validateInputs(
+    _validateCredentials(
       userId: userId,
       accountPassword: accountPassword,
       recoveryCode: recoveryCode,
-      keyBundle: keyBundle,
     );
+    if (keyBundle.isEmpty) {
+      throw ArgumentError.value(keyBundle, 'keyBundle', 'Must not be empty.');
+    }
 
     final salt = _secureRandomBytes(_saltLength);
     final nonce = _cipher.newNonce();
@@ -153,11 +155,10 @@ class RecoveryCrypto {
     required String recoveryCode,
     required RecoveryEnvelope envelope,
   }) async {
-    _validateInputs(
+    _validateCredentials(
       userId: userId,
       accountPassword: accountPassword,
       recoveryCode: recoveryCode,
-      keyBundle: const [1],
     );
 
     if (envelope.version != _formatVersion ||
@@ -216,11 +217,10 @@ class RecoveryCrypto {
   List<int> _associatedData(String userId) =>
       utf8.encode('Love/recovery/v1/$userId');
 
-  void _validateInputs({
+  void _validateCredentials({
     required String userId,
     required String accountPassword,
     required String recoveryCode,
-    required List<int> keyBundle,
   }) {
     if (userId.trim().isEmpty) {
       throw ArgumentError.value(userId, 'userId', 'Must not be empty.');
@@ -238,9 +238,6 @@ class RecoveryCrypto {
         'recoveryCode',
         'Must contain exactly 11 digits.',
       );
-    }
-    if (keyBundle.isEmpty) {
-      throw ArgumentError.value(keyBundle, 'keyBundle', 'Must not be empty.');
     }
   }
 

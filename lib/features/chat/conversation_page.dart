@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/crypto/account_key_manager.dart';
 import '../../core/crypto/peer_identity_service.dart';
+import '../../core/crypto/recovery_vault_service.dart';
+import '../security/recovery_settings_page.dart';
 import '../security/security_verification_page.dart';
 import 'pair_message_repository.dart';
 
@@ -15,6 +18,8 @@ class ConversationPage extends StatefulWidget {
 class _ConversationPageState extends State<ConversationPage> {
   final _repository = PairMessageRepository();
   final _identity = PeerIdentityService();
+  final _keyManager = AccountKeyManager();
+  final _vault = RecoveryVaultService();
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
 
@@ -24,6 +29,7 @@ class _ConversationPageState extends State<ConversationPage> {
   bool _loading = true;
   bool _sending = false;
   bool _trusted = false;
+  bool _needsRecovery = false;
 
   String get _myUserId => Supabase.instance.client.auth.currentUser!.id;
 
@@ -43,6 +49,28 @@ class _ConversationPageState extends State<ConversationPage> {
   Future<void> _initialize() async {
     try {
       final session = await _repository.getSession();
+      final hasLocalBundle = await _keyManager.hasKeyBundle(_myUserId);
+      if (!hasLocalBundle) {
+        if (!mounted) return;
+        setState(() {
+          _session = session;
+          _loading = false;
+          _needsRecovery = true;
+          _error = 'کلیدهای این حساب روی این گوشی موجود نیستند. ابتدا بازیابی را انجام بده یا نسخه پشتیبان این حساب را فعال کن.';
+        });
+        return;
+      }
+      await _keyManager.getIdentityKeys(_myUserId);
+      if (!await _vault.isBackupCurrent()) {
+        if (!mounted) return;
+        setState(() {
+          _session = session;
+          _loading = false;
+          _needsRecovery = true;
+          _error = 'نسخه پشتیبان هنوز شامل کلید هویت پیام‌رسان نیست. پیش از شروع گفت‌وگو، نسخه پشتیبان را به‌روزرسانی کن.';
+        });
+        return;
+      }
       await _identity.publishOwnIdentity(_myUserId);
       String? safety;
       var trusted = false;
@@ -104,6 +132,21 @@ class _ConversationPageState extends State<ConversationPage> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Future<void> _openRecoverySettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const RecoverySettingsPage(),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+      _needsRecovery = false;
+    });
+    await _initialize();
   }
 
   Future<void> _openVerification() async {

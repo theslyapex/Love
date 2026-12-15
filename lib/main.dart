@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+import 'app/auth_gate.dart';
+
+const _supabaseUrl = String.fromEnvironment(
+  'SUPABASE_URL',
+  defaultValue: 'https://jzupczhktrsyafwvqkfq.supabase.co',
+);
 const _supabasePublishableKey =
     String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
@@ -9,12 +14,23 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   var backendReady = false;
-  if (_supabaseUrl.isNotEmpty && _supabasePublishableKey.isNotEmpty) {
-    await Supabase.initialize(
-      url: _supabaseUrl,
-      anonKey: _supabasePublishableKey,
-    );
-    backendReady = true;
+  if (_supabasePublishableKey.isNotEmpty) {
+    try {
+      await Supabase.initialize(
+        url: _supabaseUrl,
+        anonKey: _supabasePublishableKey,
+      );
+      backendReady = true;
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'Love startup',
+          context: ErrorDescription('while initializing Supabase'),
+        ),
+      );
+    }
   }
 
   runApp(LoveApp(backendReady: backendReady));
@@ -38,72 +54,45 @@ class LoveApp extends StatelessWidget {
           brightness: Brightness.light,
         ),
         scaffoldBackgroundColor: const Color(0xFFFFFBFC),
-        fontFamily: 'Roboto',
       ),
-      home: PrivateWelcomePage(backendReady: backendReady),
+      home: backendReady
+          ? const AuthGate()
+          : const ConfigurationPage(),
     );
   }
 }
 
-class PrivateWelcomePage extends StatelessWidget {
-  const PrivateWelcomePage({required this.backendReady, super.key});
-
-  final bool backendReady;
+class ConfigurationPage extends StatelessWidget {
+  const ConfigurationPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(
-                    Icons.favorite_rounded,
-                    size: 64,
-                    color: Color(0xFFB85C78),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Love',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'یک فضای خصوصی، فقط برای دو نفر',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 32),
-                  Icon(
-                    backendReady ? Icons.cloud_done_outlined : Icons.cloud_off,
-                    size: 28,
-                    color: backendReady
-                        ? Colors.green.shade700
-                        : Colors.orange.shade800,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    backendReady
-                        ? 'اتصال اولیه به سرویس آماده است.'
-                        : 'برای اتصال، تنظیمات امن Supabase هنگام اجرا لازم است.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'این نسخه پایه توسعه است و هنوز برای استفاده واقعی یا تبادل پیام آماده نیست.',
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.favorite_rounded,
+                  size: 64,
+                  color: Color(0xFFB85C78),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Love',
+                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'برای راه‌اندازی، کلید عمومی Supabase باید هنگام ساخت برنامه تنظیم شود.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           ),
         ),

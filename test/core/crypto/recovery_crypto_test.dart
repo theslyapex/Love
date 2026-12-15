@@ -61,4 +61,22 @@ void main() {
       );
     });
   });
+
+    test('accepts supported legacy and current envelope versions', () {
+      Map<String, Object> envelope(int version) => {
+            'version': version,
+            'kdf': 'argon2id',
+            'memory_kib': 65536,
+            'iterations': 3,
+            'parallelism': 1,
+            'salt': 'c2FsdA==',
+            'cipher': 'xchacha20-poly1305',
+            'nonce': 'bm9uY2U=',
+            'ciphertext': 'Y2lwaGVy',
+            'mac': 'bWFj',
+          };
+
+      expect(RecoveryEnvelope.fromJson(envelope(1)).version, 1);
+      expect(RecoveryEnvelope.fromJson(envelope(2)).version, 2);
+    });
 }

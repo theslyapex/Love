@@ -136,7 +136,6 @@ class ConversationCrypto {
       throw ArgumentError('شناسه‌های گفتگو معتبر نیستند.');
     }
 
-    await _identityService.publishOwnIdentity(localUserId);
     final local = await _keyManager.getIdentityKeys(localUserId);
     final peerPublic = await _identityService.fetchPeerPublicKey(peerUserId);
     final fingerprint = await _identityService.safetyNumber(

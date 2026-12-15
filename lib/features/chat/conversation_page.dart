@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -26,7 +24,6 @@ class _ConversationPageState extends State<ConversationPage> {
   bool _loading = true;
   bool _sending = false;
   bool _trusted = false;
-  String? _safetyNumber;
 
   String get _myUserId => Supabase.instance.client.auth.currentUser!.id;
 
@@ -66,7 +63,6 @@ class _ConversationPageState extends State<ConversationPage> {
       setState(() {
         _session = session;
         _messages = stream;
-        _safetyNumber = safety;
         _trusted = trusted;
         _loading = false;
       });
@@ -129,14 +125,12 @@ class _ConversationPageState extends State<ConversationPage> {
       );
       if (!mounted) return;
       setState(() {
-        _safetyNumber = safety;
         _trusted = trusted;
         _messages = _repository.watchMessages(session: session);
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _safetyNumber = null;
         _trusted = false;
       });
     }

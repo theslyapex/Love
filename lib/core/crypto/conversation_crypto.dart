@@ -1,0 +1,153 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:cryptography/cryptography.dart';
+
+import 'account_key_manager.dart';
+import 'peer_identity_service.dart';
+
+class EncryptedText {
+  const EncryptedText({required this.ciphertext, required this.nonce});
+
+  final String ciphertext;
+  final String nonce;
+}
+
+class ConversationCrypto {
+  ConversationCrypto({
+    AccountKeyManager? keyManager,
+    PeerIdentityService? identityService,
+  })  : _keyManager = keyManager ?? AccountKeyManager(),
+        _identityService = identityService ?? PeerIdentityService();
+
+  final AccountKeyManager _keyManager;
+  final PeerIdentityService _identityService;
+  final X25519 _x25519 = X25519();
+  final Hkdf _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
+  final Xchacha20 _cipher = Xchacha20.poly1305Aead();
+
+  Future<EncryptedText> encryptText({
+    required String conversationId,
+    required String senderId,
+    required String recipientId,
+    required String plaintext,
+  }) async {
+    if (plaintext.trim().isEmpty) {
+      throw ArgumentError.value(plaintext, 'plaintext', 'Message cannot be empty.');
+    }
+    if (utf8.encode(plaintext).length > 64 * 1024) {
+      throw ArgumentError.value(plaintext, 'plaintext', 'Message is too large.');
+    }
+
+    final key = await _conversationKey(
+      conversationId: conversationId,
+      localUserId: senderId,
+      peerUserId: recipientId,
+    );
+    final aad = _associatedData(
+      conversationId: conversationId,
+      senderId: senderId,
+      recipientId: recipientId,
+    );
+    final nonce = _secureRandomBytes(24);
+    final box = await _cipher.encrypt(
+      utf8.encode(plaintext),
+      secretKey: key,
+      nonce: nonce,
+      aad: aad,
+    );
+    return EncryptedText(
+      nonce: base64Encode(box.nonce),
+      ciphertext: base64Encode([...box.cipherText, ...box.mac.bytes]),
+    );
+  }
+
+  Future<String> decryptText({
+    required String conversationId,
+    required String senderId,
+    required String recipientId,
+    required String ciphertext,
+    required String nonce,
+  }) async {
+    final key = await _conversationKey(
+      conversationId: conversationId,
+      localUserId: recipientId,
+      peerUserId: senderId,
+    );
+    final encrypted = base64Decode(ciphertext);
+    final nonceBytes = base64Decode(nonce);
+    if (nonceBytes.length != 24 || encrypted.length <= 16) {
+      throw const FormatException('پیام رمزنگاری‌شده معتبر نیست.');
+    }
+    final cipherText = encrypted.sublist(0, encrypted.length - 16);
+    final mac = encrypted.sublist(encrypted.length - 16);
+    final clearBytes = await _cipher.decrypt(
+      SecretBox(cipherText, nonce: nonceBytes, mac: Mac(mac)),
+      secretKey: key,
+      aad: _associatedData(
+        conversationId: conversationId,
+        senderId: senderId,
+        recipientId: recipientId,
+      ),
+    );
+    return utf8.decode(clearBytes);
+  }
+
+  Future<SecretKey> _conversationKey({
+    required String conversationId,
+    required String localUserId,
+    required String peerUserId,
+  }) async {
+    if (conversationId.isEmpty || localUserId.isEmpty ||
+        peerUserId.isEmpty || localUserId == peerUserId) {
+      throw ArgumentError('شناسه‌های گفتگو معتبر نیستند.');
+    }
+
+    await _identityService.publishOwnIdentity(localUserId);
+    final local = await _keyManager.getIdentityKeys(localUserId);
+    final peerPublic = await _identityService.fetchPeerPublicKey(peerUserId);
+    final fingerprint = await _identityService.safetyNumber(
+      myUserId: localUserId,
+      myPublicKey: local.x25519PublicKey,
+      peerUserId: peerUserId,
+      peerPublicKey: peerPublic,
+    );
+    final trusted = await _identityService.isPeerTrusted(
+      peerUserId: peerUserId,
+      currentSafetyNumber: fingerprint,
+    );
+    if (!trusted) throw const PeerIdentityNotVerifiedException();
+
+    final localPair = await _x25519.newKeyPairFromSeed(local.x25519PrivateKey);
+    final sharedSecret = await _x25519.sharedSecretKey(
+      keyPair: localPair,
+      remotePublicKey: SimplePublicKey(
+        peerPublic,
+        type: KeyPairType.x25519,
+      ),
+    );
+
+    final participants = [localUserId, peerUserId]..sort();
+    final context = 'Love/conversation-key/v1/'
+        '${participants[0]}/${participants[1]}/$conversationId';
+    return _hkdf.deriveKey(
+      secretKey: sharedSecret,
+      nonce: utf8.encode('Love/HKDF-SHA256/v1'),
+      info: utf8.encode(context),
+    );
+  }
+
+  List<int> _associatedData({
+    required String conversationId,
+    required String senderId,
+    required String recipientId,
+  }) =>
+      utf8.encode(
+        'Love/message/v1/$conversationId/$senderId/$recipientId/text',
+      );
+
+  List<int> _secureRandomBytes(int length) {
+    final random = Random.secure();
+    return List<int>.generate(length, (_) => random.nextInt(256));
+  }
+}

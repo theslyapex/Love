@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
-const int _recoveryFormatVersion = 1;
+const int _recoveryFormatVersion = 2;
 const int _recoveryMemoryKiB = 64 * 1024;
 const int _recoveryIterations = 3;
 const int _recoveryParallelism = 1;
@@ -53,7 +53,8 @@ class RecoveryEnvelope {
       };
 
   factory RecoveryEnvelope.fromJson(Map<String, dynamic> json) {
-    if (json['version'] != _recoveryFormatVersion ||
+    final version = json['version'];
+    if ((version != 1 && version != _recoveryFormatVersion) ||
         json['kdf'] != 'argon2id' ||
         json['memory_kib'] != _recoveryMemoryKiB ||
         json['iterations'] != _recoveryIterations ||
@@ -71,7 +72,7 @@ class RecoveryEnvelope {
     }
 
     return RecoveryEnvelope(
-      version: _recoveryFormatVersion,
+      version: version as int,
       kdf: 'argon2id',
       memoryKiB: _recoveryMemoryKiB,
       iterations: _recoveryIterations,
@@ -158,7 +159,7 @@ class RecoveryCrypto {
       recoveryCode: recoveryCode,
     );
 
-    if (envelope.version != _recoveryFormatVersion ||
+    if ((envelope.version != 1 && envelope.version != _recoveryFormatVersion) ||
         envelope.kdf != 'argon2id' ||
         envelope.cipher != 'xchacha20-poly1305' ||
         envelope.memoryKiB != _recoveryMemoryKiB ||

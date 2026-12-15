@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../crypto/conversation_crypto.dart';
+import '../../core/crypto/conversation_crypto.dart';
 
 class ConversationSession {
   const ConversationSession({

@@ -127,6 +127,15 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
         envelope: envelope,
       );
       await _keyManager.restoreKeyBundle(userId, bundle);
+      // Upgrade legacy v1 backups so the X25519 identity key is recoverable too.
+      final upgradedBundle = await _keyManager.getOrCreateKeyBundle(userId);
+      final upgradedEnvelope = await _crypto.encryptKeyBundle(
+        userId: userId,
+        accountPassword: _passwordController.text,
+        recoveryCode: _codeController.text,
+        keyBundle: upgradedBundle,
+      );
+      await _vault.save(upgradedEnvelope);
       if (!mounted) return;
       setState(() {
         _configured = true;

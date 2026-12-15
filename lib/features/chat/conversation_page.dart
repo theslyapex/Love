@@ -188,7 +188,7 @@ class _ConversationPageState extends State<ConversationPage> {
         actions: [
           IconButton(
             tooltip: 'تأیید امنیت',
-            onPressed: _loading ? null : _openVerification,
+            onPressed: _loading || _needsRecovery || _error != null ? null : _openVerification,
             icon: Icon(_trusted ? Icons.verified_user_outlined : Icons.shield_outlined),
           ),
         ],

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../security/recovery_settings_page.dart';
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -41,6 +43,19 @@ class HomePage extends StatelessWidget {
               const Text(
                 'قابلیت‌های پیام‌رسان و رمزنگاری هنوز در حال پیاده‌سازی هستند.',
                 textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RecoverySettingsPage(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.shield_outlined),
+                  label: const Text('امنیت و بازیابی حساب'),
+                ),
               ),
             ],
           ),

@@ -72,6 +72,19 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
     }
   }
 
+  Future<void> _verifyAccountPassword(String userId) async {
+    final auth = Supabase.instance.client.auth;
+    final email = auth.currentUser?.email;
+    if (email == null) throw const RecoveryVaultException('ایمیل حساب در دسترس نیست.');
+    final response = await auth.signInWithPassword(
+      email: email,
+      password: _passwordController.text,
+    );
+    if (response.user?.id != userId) {
+      throw const RecoveryVaultException('تأیید رمز عبور حساب ناموفق بود.');
+    }
+  }
+
   Future<void> _saveRecovery() async {
     final userId = _userId;
     if (userId == null || !_validateInputs()) return;
@@ -80,6 +93,7 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
       _message = null;
     });
     try {
+      await _verifyAccountPassword(userId);
       final bundle = await _keyManager.getOrCreateKeyBundle(userId);
       final envelope = await _crypto.encryptKeyBundle(
         userId: userId,
@@ -116,6 +130,7 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
       _message = null;
     });
     try {
+      await _verifyAccountPassword(userId);
       final envelope = await _vault.fetch();
       if (envelope == null) {
         throw const RecoveryVaultException('برای این حساب نسخه بازیابی ثبت نشده است.');

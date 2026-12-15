@@ -46,7 +46,7 @@ void main() {
     test('rejects unsupported format versions and KDF parameters', () {
       expect(
         () => RecoveryEnvelope.fromJson({
-          'version': 2,
+          'version': 3,
           'kdf': 'argon2id',
           'memory_kib': 65536,
           'iterations': 3,

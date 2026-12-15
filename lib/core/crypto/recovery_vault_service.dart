@@ -11,6 +11,18 @@ class RecoveryVaultException implements Exception {
   String toString() => message;
 }
 
+class RecoveryVaultStatus {
+  const RecoveryVaultStatus({
+    required this.configured,
+    this.version,
+  });
+
+  final bool configured;
+  final int? version;
+
+  bool get isCurrent => configured && version == 2;
+}
+
 /// Transfers only an authenticated, client-encrypted recovery envelope.
 /// The recovery code and account password are never sent to this service.
 class RecoveryVaultService {
@@ -19,10 +31,19 @@ class RecoveryVaultService {
 
   final SupabaseClient _client;
 
-  Future<bool> isConfigured() async {
+  Future<RecoveryVaultStatus> status() async {
     final result = await _invoke({'action': 'status'});
-    return result['recoveryConfigured'] == true;
+    return RecoveryVaultStatus(
+      configured: result['recoveryConfigured'] == true,
+      version: result['recoveryVersion'] is num
+          ? (result['recoveryVersion'] as num).toInt()
+          : null,
+    );
   }
+
+  Future<bool> isConfigured() async => (await status()).configured;
+
+  Future<bool> isBackupCurrent() async => (await status()).isCurrent;
 
   Future<void> save(RecoveryEnvelope envelope) async {
     await _invoke({

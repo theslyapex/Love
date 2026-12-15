@@ -10,11 +10,10 @@ const int _recoveryParallelism = 1;
 const int _recoveryKeyLength = 32;
 const int _recoverySaltLength = 16;
 
-/// Versioned, authenticated encryption envelope for the recovery key bundle.
+/// Authenticated, versioned backup of an account's private key bundle.
 ///
-/// The account password and the account-specific 11-digit recovery code are
-/// used only in memory to derive the backup-encryption key. Neither value is
-/// serialized into this envelope.
+/// The account password and account-specific recovery code are used only in
+/// memory. Neither is included in the serialized envelope.
 class RecoveryEnvelope {
   const RecoveryEnvelope({
     required this.version,
@@ -54,7 +53,7 @@ class RecoveryEnvelope {
       };
 
   factory RecoveryEnvelope.fromJson(Map<String, dynamic> json) {
-    if (json['version'] != 1 ||
+    if (json['version'] != _recoveryFormatVersion ||
         json['kdf'] != 'argon2id' ||
         json['memory_kib'] != _recoveryMemoryKiB ||
         json['iterations'] != _recoveryIterations ||
@@ -72,11 +71,11 @@ class RecoveryEnvelope {
     }
 
     return RecoveryEnvelope(
-      version: 1,
+      version: _recoveryFormatVersion,
       kdf: 'argon2id',
-      memoryKiB: _memoryKiB,
-      iterations: _iterations,
-      parallelism: _parallelism,
+      memoryKiB: _recoveryMemoryKiB,
+      iterations: _recoveryIterations,
+      parallelism: _recoveryParallelism,
       salt: readString('salt'),
       cipher: 'xchacha20-poly1305',
       nonce: readString('nonce'),
@@ -89,28 +88,19 @@ class RecoveryEnvelope {
 class RecoveryCrypto {
   RecoveryCrypto();
 
-  static const int _recoveryFormatVersion = 1;
-  static const int _memoryKiB = 64 * 1024;
-  static const int _iterations = 3;
-  static const int _parallelism = 1;
-  static const int _recoveryKeyLength = 32;
-  static const int _recoverySaltLength = 16;
-
   final Argon2id _kdf = Argon2id(
-    memory: _memoryKiB,
-    iterations: _iterations,
-    parallelism: _parallelism,
-    hashLength: _keyLength,
+    memory: _recoveryMemoryKiB,
+    iterations: _recoveryIterations,
+    parallelism: _recoveryParallelism,
+    hashLength: _recoveryKeyLength,
   );
 
   final Xchacha20 _cipher = Xchacha20.poly1305Aead();
 
   /// Encrypts a serialized key bundle for one Supabase account.
   ///
-  /// [accountPassword] is the password used for the current authenticated
-  /// account. It is not retained. If the account password changes, the
-  /// recovery envelope must be re-encrypted while the current key bundle is
-  /// still available.
+  /// If the account password changes, the envelope must be re-encrypted while
+  /// the current key bundle is available.
   Future<RecoveryEnvelope> encryptKeyBundle({
     required String userId,
     required String accountPassword,
@@ -126,7 +116,7 @@ class RecoveryCrypto {
       throw ArgumentError.value(keyBundle, 'keyBundle', 'Must not be empty.');
     }
 
-    final salt = _secureRandomBytes(_saltLength);
+    final salt = _secureRandomBytes(_recoverySaltLength);
     final nonce = _cipher.newNonce();
     final key = await _deriveKey(
       accountPassword: accountPassword,
@@ -142,11 +132,11 @@ class RecoveryCrypto {
     );
 
     return RecoveryEnvelope(
-      version: _formatVersion,
+      version: _recoveryFormatVersion,
       kdf: 'argon2id',
-      memoryKiB: _memoryKiB,
-      iterations: _iterations,
-      parallelism: _parallelism,
+      memoryKiB: _recoveryMemoryKiB,
+      iterations: _recoveryIterations,
+      parallelism: _recoveryParallelism,
       salt: base64Encode(salt),
       cipher: 'xchacha20-poly1305',
       nonce: base64Encode(box.nonce),
@@ -155,7 +145,7 @@ class RecoveryCrypto {
     );
   }
 
-  /// Decrypts a key bundle only after successful AEAD authentication.
+  /// Decrypts only after XChaCha20-Poly1305 authenticates the envelope.
   Future<List<int>> decryptKeyBundle({
     required String userId,
     required String accountPassword,
@@ -168,12 +158,12 @@ class RecoveryCrypto {
       recoveryCode: recoveryCode,
     );
 
-    if (envelope.version != _formatVersion ||
+    if (envelope.version != _recoveryFormatVersion ||
         envelope.kdf != 'argon2id' ||
         envelope.cipher != 'xchacha20-poly1305' ||
-        envelope.memoryKiB != _memoryKiB ||
-        envelope.iterations != _iterations ||
-        envelope.parallelism != _parallelism) {
+        envelope.memoryKiB != _recoveryMemoryKiB ||
+        envelope.iterations != _recoveryIterations ||
+        envelope.parallelism != _recoveryParallelism) {
       throw const FormatException('Unsupported recovery envelope.');
     }
 
@@ -182,7 +172,7 @@ class RecoveryCrypto {
     final cipherText = _decodeBase64(envelope.cipherText, 'ciphertext');
     final macBytes = _decodeBase64(envelope.mac, 'mac');
 
-    if (salt.length != _saltLength ||
+    if (salt.length != _recoverySaltLength ||
         nonce.length != 24 ||
         macBytes.length != 16 ||
         cipherText.isEmpty) {
@@ -211,8 +201,6 @@ class RecoveryCrypto {
     required String recoveryCode,
     required List<int> salt,
   }) {
-    // Domain separation prevents this input from being confused with a
-    // password used for another cryptographic purpose.
     final combinedSecret =
         'Love recovery v1\u0000$accountPassword\u0000$recoveryCode';
     return _kdf.deriveKeyFromPassword(

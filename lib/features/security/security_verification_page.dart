@@ -139,7 +139,6 @@ class _SecurityVerificationPageState extends State<SecurityVerificationPage> {
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.2,
                         height: 1.8,
-                        fontFeatures: [],
                       ),
                     ),
                   ),

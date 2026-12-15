@@ -13,18 +13,72 @@ class EncryptedText {
   final String nonce;
 }
 
+/// The authenticated-encryption primitive used by the conversation layer.
+class ConversationCipher {
+  final Xchacha20 _cipher = Xchacha20.poly1305Aead();
+
+  Future<EncryptedText> encryptWithKey({
+    required SecretKey key,
+    required String plaintext,
+    required List<int> associatedData,
+  }) async {
+    if (plaintext.trim().isEmpty) {
+      throw ArgumentError.value(plaintext, 'plaintext', 'Message cannot be empty.');
+    }
+    final clearBytes = utf8.encode(plaintext);
+    if (clearBytes.length > 64 * 1024) {
+      throw ArgumentError.value(plaintext, 'plaintext', 'Message is too large.');
+    }
+    final random = Random.secure();
+    final nonce = List<int>.generate(24, (_) => random.nextInt(256));
+    final box = await _cipher.encrypt(
+      clearBytes,
+      secretKey: key,
+      nonce: nonce,
+      aad: associatedData,
+    );
+    return EncryptedText(
+      nonce: base64Encode(box.nonce),
+      ciphertext: base64Encode([...box.cipherText, ...box.mac.bytes]),
+    );
+  }
+
+  Future<String> decryptWithKey({
+    required SecretKey key,
+    required String ciphertext,
+    required String nonce,
+    required List<int> associatedData,
+  }) async {
+    final encrypted = base64Decode(ciphertext);
+    final nonceBytes = base64Decode(nonce);
+    if (nonceBytes.length != 24 || encrypted.length <= 16) {
+      throw const FormatException('پیام رمزنگاری‌شده معتبر نیست.');
+    }
+    final cipherText = encrypted.sublist(0, encrypted.length - 16);
+    final mac = encrypted.sublist(encrypted.length - 16);
+    final clearBytes = await _cipher.decrypt(
+      SecretBox(cipherText, nonce: nonceBytes, mac: Mac(mac)),
+      secretKey: key,
+      aad: associatedData,
+    );
+    return utf8.decode(clearBytes);
+  }
+}
+
 class ConversationCrypto {
   ConversationCrypto({
     AccountKeyManager? keyManager,
     PeerIdentityService? identityService,
+    ConversationCipher? cipher,
   })  : _keyManager = keyManager ?? AccountKeyManager(),
-        _identityService = identityService ?? PeerIdentityService();
+        _identityService = identityService ?? PeerIdentityService(),
+        _messageCipher = cipher ?? ConversationCipher();
 
   final AccountKeyManager _keyManager;
   final PeerIdentityService _identityService;
+  final ConversationCipher _messageCipher;
   final X25519 _x25519 = X25519();
   final Hkdf _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
-  final Xchacha20 _cipher = Xchacha20.poly1305Aead();
 
   Future<EncryptedText> encryptText({
     required String conversationId,
@@ -32,33 +86,19 @@ class ConversationCrypto {
     required String recipientId,
     required String plaintext,
   }) async {
-    if (plaintext.trim().isEmpty) {
-      throw ArgumentError.value(plaintext, 'plaintext', 'Message cannot be empty.');
-    }
-    if (utf8.encode(plaintext).length > 64 * 1024) {
-      throw ArgumentError.value(plaintext, 'plaintext', 'Message is too large.');
-    }
-
     final key = await _conversationKey(
       conversationId: conversationId,
       localUserId: senderId,
       peerUserId: recipientId,
     );
-    final aad = _associatedData(
-      conversationId: conversationId,
-      senderId: senderId,
-      recipientId: recipientId,
-    );
-    final nonce = _secureRandomBytes(24);
-    final box = await _cipher.encrypt(
-      utf8.encode(plaintext),
-      secretKey: key,
-      nonce: nonce,
-      aad: aad,
-    );
-    return EncryptedText(
-      nonce: base64Encode(box.nonce),
-      ciphertext: base64Encode([...box.cipherText, ...box.mac.bytes]),
+    return _messageCipher.encryptWithKey(
+      key: key,
+      plaintext: plaintext,
+      associatedData: _associatedData(
+        conversationId: conversationId,
+        senderId: senderId,
+        recipientId: recipientId,
+      ),
     );
   }
 
@@ -74,23 +114,16 @@ class ConversationCrypto {
       localUserId: recipientId,
       peerUserId: senderId,
     );
-    final encrypted = base64Decode(ciphertext);
-    final nonceBytes = base64Decode(nonce);
-    if (nonceBytes.length != 24 || encrypted.length <= 16) {
-      throw const FormatException('پیام رمزنگاری‌شده معتبر نیست.');
-    }
-    final cipherText = encrypted.sublist(0, encrypted.length - 16);
-    final mac = encrypted.sublist(encrypted.length - 16);
-    final clearBytes = await _cipher.decrypt(
-      SecretBox(cipherText, nonce: nonceBytes, mac: Mac(mac)),
-      secretKey: key,
-      aad: _associatedData(
+    return _messageCipher.decryptWithKey(
+      key: key,
+      ciphertext: ciphertext,
+      nonce: nonce,
+      associatedData: _associatedData(
         conversationId: conversationId,
         senderId: senderId,
         recipientId: recipientId,
       ),
     );
-    return utf8.decode(clearBytes);
   }
 
   Future<SecretKey> _conversationKey({
@@ -145,9 +178,4 @@ class ConversationCrypto {
       utf8.encode(
         'Love/message/v1/$conversationId/$senderId/$recipientId/text',
       );
-
-  List<int> _secureRandomBytes(int length) {
-    final random = Random.secure();
-    return List<int>.generate(length, (_) => random.nextInt(256));
-  }
 }

@@ -3,6 +3,13 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
+const int _recoveryFormatVersion = 1;
+const int _recoveryMemoryKiB = 64 * 1024;
+const int _recoveryIterations = 3;
+const int _recoveryParallelism = 1;
+const int _recoveryKeyLength = 32;
+const int _recoverySaltLength = 16;
+
 /// Versioned, authenticated encryption envelope for the recovery key bundle.
 ///
 /// The account password and the account-specific 11-digit recovery code are
@@ -49,9 +56,9 @@ class RecoveryEnvelope {
   factory RecoveryEnvelope.fromJson(Map<String, dynamic> json) {
     if (json['version'] != 1 ||
         json['kdf'] != 'argon2id' ||
-        json['memory_kib'] != _memoryKiB ||
-        json['iterations'] != _iterations ||
-        json['parallelism'] != _parallelism ||
+        json['memory_kib'] != _recoveryMemoryKiB ||
+        json['iterations'] != _recoveryIterations ||
+        json['parallelism'] != _recoveryParallelism ||
         json['cipher'] != 'xchacha20-poly1305') {
       throw const FormatException('Unsupported recovery envelope parameters.');
     }
@@ -82,12 +89,12 @@ class RecoveryEnvelope {
 class RecoveryCrypto {
   RecoveryCrypto();
 
-  static const int _formatVersion = 1;
+  static const int _recoveryFormatVersion = 1;
   static const int _memoryKiB = 64 * 1024;
   static const int _iterations = 3;
   static const int _parallelism = 1;
-  static const int _keyLength = 32;
-  static const int _saltLength = 16;
+  static const int _recoveryKeyLength = 32;
+  static const int _recoverySaltLength = 16;
 
   final Argon2id _kdf = Argon2id(
     memory: _memoryKiB,

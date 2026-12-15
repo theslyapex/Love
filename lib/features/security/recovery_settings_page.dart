@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/crypto/account_key_manager.dart';
-import '../../../core/crypto/recovery_crypto.dart';
-import '../../../core/crypto/recovery_vault_service.dart';
+import '../../core/crypto/recovery_crypto.dart';
+import '../../core/crypto/recovery_vault_service.dart';
 
 class RecoverySettingsPage extends StatefulWidget {
   const RecoverySettingsPage({super.key});

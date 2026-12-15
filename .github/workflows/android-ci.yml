@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: love-android-ci
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -24,7 +28,10 @@ jobs:
           cache: true
 
       - name: Generate native Android project files
-        run: flutter create --platforms=android --org ir.alishams --project-name love .
+        run: |
+          if [ ! -f android/app/build.gradle.kts ]; then
+            flutter create --platforms=android --org ir.alishams --project-name love .
+          fi
 
       - name: Commit generated Android platform
         run: |
@@ -33,7 +40,15 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add android
             git commit -m "Generate native Android platform [skip ci]"
-            git push
+            if ! git push origin HEAD:main; then
+              git fetch origin main
+              if git cat-file -e origin/main:android/app/build.gradle.kts 2>/dev/null; then
+                git reset --hard origin/main
+              else
+                git rebase origin/main
+                git push origin HEAD:main
+              fi
+            fi
           fi
 
       - name: Resolve packages

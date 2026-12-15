@@ -196,10 +196,27 @@ class _ConversationPageState extends State<ConversationPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(_error!, textAlign: TextAlign.center),
-                ))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.shield_outlined, size: 48),
+                        const SizedBox(height: 16),
+                        Text(_error!, textAlign: TextAlign.center),
+                        if (_needsRecovery) ...[
+                          const SizedBox(height: 18),
+                          FilledButton.icon(
+                            onPressed: _openRecoverySettings,
+                            icon: const Icon(Icons.settings_backup_restore),
+                            label: const Text('رفتن به امنیت و بازیابی'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                )
               : Column(
                   children: [
                     if (!_trusted)

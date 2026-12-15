@@ -6,8 +6,8 @@ void main() {
     final crypto = RecoveryCrypto();
 
     test('rejects a recovery code that is not exactly 11 digits', () {
-      expect(
-        () => crypto.encryptKeyBundle(
+      expectLater(
+        crypto.encryptKeyBundle(
           userId: 'test-user',
           accountPassword: 'a-strong-password',
           recoveryCode: '12345',

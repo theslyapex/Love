@@ -23,6 +23,7 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
   bool _loading = true;
   bool _busy = false;
   bool _configured = false;
+  bool _backupOutdated = false;
   bool _hasLocalBundle = false;
   String? _message;
   bool _messageIsError = false;
@@ -50,7 +51,8 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
       _message = null;
     });
     try {
-      final configured = await _vault.isConfigured();
+      final vaultStatus = await _vault.status();
+      final configured = vaultStatus.configured;
       var hasLocal = await _keyManager.hasKeyBundle(userId);
       if (!configured && !hasLocal) {
         await _keyManager.getOrCreateKeyBundle(userId);
@@ -59,6 +61,7 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
       if (!mounted) return;
       setState(() {
         _configured = configured;
+        _backupOutdated = configured && !vaultStatus.isCurrent;
         _hasLocalBundle = hasLocal;
         _loading = false;
       });
@@ -105,6 +108,7 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
       if (!mounted) return;
       setState(() {
         _configured = true;
+        _backupOutdated = false;
         _hasLocalBundle = true;
         _message = 'نسخه رمزنگاری‌شده کلیدها با موفقیت ذخیره شد.';
         _messageIsError = false;
@@ -154,6 +158,7 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
       if (!mounted) return;
       setState(() {
         _configured = true;
+        _backupOutdated = false;
         _hasLocalBundle = true;
         _message = 'کلیدهای حساب با موفقیت روی این گوشی بازیابی شدند.';
         _messageIsError = false;
@@ -233,7 +238,9 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
                             Expanded(
                               child: Text(
                                 _configured
-                                    ? 'نسخه پشتیبان رمزنگاری‌شده ثبت شده'
+                                    ? (_backupOutdated
+                                        ? 'نسخه پشتیبان نیاز به به‌روزرسانی دارد'
+                                        : 'نسخه پشتیبان رمزنگاری‌شده ثبت شده')
                                     : 'هنوز نسخه پشتیبان ثبت نشده',
                                 style: const TextStyle(fontWeight: FontWeight.w600),
                               ),
@@ -247,6 +254,13 @@ class _RecoverySettingsPageState extends State<RecoverySettingsPage> {
                               : 'کلید محلی روی این گوشی موجود نیست.',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
+                        if (_backupOutdated) ...[
+                          const SizedBox(height: 8),
+                          const Text(
+                            'نسخه قبلی پشتیبان کلید هویت رمزنگاری پیام‌ها را ندارد. آن را با رمز عبور و کد بازیابی به‌روزرسانی کن تا بازیابی گوشی جدید کامل باشد.',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ],
                       ],
                     ),
                   ),
